@@ -664,7 +664,7 @@
       align-items: center;
       justify-content: center;
       padding: 16px;
-      z-index: 100;
+      z-index: 260;
     }
 
     .modal-backdrop.open { display: flex; }
@@ -710,11 +710,110 @@
 
     /* Mobile iPhone 17 Pro Native-Style App Chrome (Hidden on Desktop) */
     .mobile-fab,
+    .mobile-scan-fab,
     .mobile-tabbar,
     .mobile-entries-list,
     .keypad-sheet-backdrop,
     .pin-lock-overlay {
       display: none;
+    }
+
+    /* Invoice Scanner & Confirmation Modal */
+    .inv-tabs {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+      background: var(--bg);
+      padding: 4px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+    }
+
+    .inv-tab-btn {
+      height: 34px;
+      border: none;
+      border-radius: 7px;
+      background: transparent;
+      color: var(--text-muted);
+      font-family: inherit;
+      font-size: 0.82rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .inv-tab-btn.active {
+      background: var(--surface-elevated);
+      color: var(--text);
+    }
+
+    .camera-stage {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 4 / 3;
+      max-height: 280px;
+      background: #000;
+      border-radius: 12px;
+      overflow: hidden;
+      border: 1px solid var(--border-strong);
+      display: grid;
+      place-items: center;
+    }
+
+    .camera-stage video {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+
+    .camera-reticle {
+      position: absolute;
+      inset: 16%;
+      border: 2px dashed var(--orange);
+      border-radius: 12px;
+      pointer-events: none;
+      box-shadow: 0 0 0 999px rgba(0, 0, 0, 0.32);
+    }
+
+    .qr-pills {
+      display: flex;
+      gap: 8px;
+      justify-content: center;
+      flex-wrap: wrap;
+    }
+
+    .privacy-strip {
+      padding: 8px 11px;
+      border-radius: 9px;
+      background: var(--success-soft);
+      border: 1px solid rgba(34, 197, 94, 0.32);
+      color: #bbf7d0;
+      font-size: 0.76rem;
+      line-height: 1.4;
+    }
+
+    .inv-textarea {
+      width: 100%;
+      min-height: 110px;
+      padding: 10px 12px;
+      border-radius: 10px;
+      border: 1px solid var(--border-strong);
+      background: var(--bg);
+      color: var(--text);
+      font-family: inherit;
+      font-size: 0.86rem;
+      resize: vertical;
+      outline: none;
+    }
+
+    .inv-textarea:focus {
+      border-color: var(--orange);
+      box-shadow: 0 0 0 3px var(--orange-soft);
+    }
+
+    .inv-confirm-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
     }
 
     .pin-lock-overlay.open {
@@ -1018,6 +1117,29 @@
 
       .mobile-fab:active { transform: scale(0.94); }
 
+      .mobile-scan-fab {
+        display: flex;
+        position: fixed;
+        right: 22px;
+        bottom: calc(146px + env(safe-area-inset-bottom));
+        width: 50px;
+        height: 50px;
+        border-radius: 50%;
+        border: 1px solid var(--border-strong);
+        background: var(--surface-elevated);
+        color: var(--titanium);
+        font-size: 1.25rem;
+        align-items: center;
+        justify-content: center;
+        box-shadow: 0 8px 20px rgba(0, 0, 0, 0.45);
+        cursor: pointer;
+        z-index: 120;
+      }
+
+      .mobile-scan-fab:active { transform: scale(0.94); }
+
+      body[data-mobile-tab="analytics"] .mobile-scan-fab { display: none !important; }
+
       .mobile-tabbar {
         display: grid;
         grid-template-columns: repeat(4, 1fr);
@@ -1083,8 +1205,10 @@
       .toast {
         left: 14px;
         right: 14px;
-        bottom: calc(84px + env(safe-area-inset-bottom));
+        top: calc(14px + env(safe-area-inset-top));
+        bottom: auto;
         text-align: center;
+        z-index: 400;
       }
     }
   </style>
@@ -1105,6 +1229,7 @@
       </div>
 
       <div class="top-actions">
+        <button type="button" class="btn" id="openInvoiceScanBtn">掃描發票</button>
         <button type="button" class="btn" id="cloudConfigBtn">
           <span class="sync-dot" id="syncDot"></span>
           雲端設定
@@ -1243,7 +1368,8 @@
     </section>
   </main>
 
-  <!-- iPhone 17 Pro Floating Action Button & Bottom Tab Bar -->
+  <!-- iPhone 17 Pro Floating Action Buttons & Bottom Tab Bar -->
+  <button type="button" class="mobile-scan-fab" id="mobileScanFabBtn" aria-label="掃描發票" title="掃描發票（零影像留存）">▦</button>
   <button type="button" class="mobile-fab" id="mobileFabBtn" aria-label="快速記帳">＋</button>
 
   <nav class="mobile-tabbar" aria-label="主導覽列">
@@ -1331,6 +1457,120 @@
         <button type="button" class="pin-key" data-p="C" style="font-size:0.95rem;color:var(--text-muted);">清除</button>
         <button type="button" class="pin-key" data-p="0">0</button>
         <button type="button" class="pin-key" data-p="⌫">⌫</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Invoice Scanner & Mandatory Confirmation Modal (Zero Image Storage) -->
+  <div class="modal-backdrop" id="invoiceModal">
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="invoiceModalTitle" style="max-height: 92vh; overflow-y: auto;">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+        <h3 id="invoiceModalTitle">掃描發票（零影像留存）</h3>
+        <button type="button" class="btn" id="closeInvoiceModalBtn" style="height:32px;font-size:0.78rem;">關閉</button>
+      </div>
+
+      <div class="privacy-strip" id="invoicePrivacyNote">
+        🔒 隱私保證：鏡頭影像僅在裝置記憶體中即時解碼，絕不儲存照片或上傳圖片；判讀完成後必須由您親自按「確定並紀錄」才會寫入純文字帳本。
+      </div>
+
+      <!-- Stage 1: Scanner (Live QR Camera OR Live-Text OCR Paste) -->
+      <div id="invoiceScanStage" style="display:flex;flex-direction:column;gap:12px;">
+        <div class="inv-tabs">
+          <button type="button" class="inv-tab-btn active" id="invModeCameraBtn">鏡頭掃電子發票 QR</button>
+          <button type="button" class="inv-tab-btn" id="invModeOcrBtn">原況文字 / 收據文字</button>
+        </div>
+
+        <!-- Camera QR Sub-stage -->
+        <div id="invCameraPane" style="display:flex;flex-direction:column;gap:10px;">
+          <div class="camera-stage" id="cameraStageBox">
+            <video id="invoiceVideo" playsinline autoplay muted></video>
+            <div class="camera-reticle"></div>
+            <div id="cameraOverlayMsg" style="position:absolute;bottom:10px;left:10px;right:10px;text-align:center;font-size:0.76rem;background:rgba(13,15,18,0.78);padding:5px 10px;border-radius:8px;color:var(--titanium);">將電子發票下方 QR Code 對準橘色框內</div>
+          </div>
+          <div class="qr-pills">
+            <span class="badge badge-muted" id="leftQrBadge">左 QR（主資料）：待掃描</span>
+            <span class="badge badge-muted" id="rightQrBadge">右 QR（續接品項）：選填</span>
+          </div>
+          <button type="button" class="btn btn-primary" id="proceedFromLeftQrBtn" style="display:none;width:100%;">已讀到主資料，立即核對確認</button>
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+            <button type="button" class="btn" id="restartCameraBtn" style="height:32px;font-size:0.78rem;">重新啟動鏡頭</button>
+            <button type="button" class="btn" id="demoInvoiceQrBtn" style="height:32px;font-size:0.78rem;">帶入測試發票體驗</button>
+          </div>
+        </div>
+
+        <!-- Live Text / Receipt OCR Text Sub-stage -->
+        <div id="invOcrPane" style="display:none;flex-direction:column;gap:10px;">
+          <p style="font-size:0.8rem;color:var(--text-muted);margin:0;">
+            適用傳統發票或無 QR 收據：點擊下方文字框 → 點 iPhone 鍵盤內建的「<strong>掃描文字</strong>」（Apple 原況文字，不存圖直接轉文字）對準發票掃描，再按「解析發票文字」。
+          </p>
+          <textarea class="inv-textarea" id="invOcrTextarea" placeholder="點此使用 iPhone「掃描文字」或貼上發票文字，例如：&#10;星巴克台北信義門市&#10;115年12月17日 08:42&#10;XY-99887766&#10;大杯美式咖啡 x1 $115&#10;起司牛肉可頌 x1 $110&#10;總計 NT$ 225"></textarea>
+          <div style="display:flex;gap:8px;">
+            <button type="button" class="btn" id="demoInvoiceOcrBtn" style="flex:1;">填入範例收據</button>
+            <button type="button" class="btn btn-primary" id="parseOcrTextBtn" style="flex:1.4;">解析發票文字</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Stage 2: Mandatory User Confirmation (Zero image retained) -->
+      <div id="invoiceConfirmStage" style="display:none;flex-direction:column;gap:11px;">
+        <div id="invDuplicateAlert" class="anomaly-box" style="display:none;"></div>
+
+        <div class="field">
+          <label for="invConfirmMerchant">商家名稱</label>
+          <input type="text" id="invConfirmMerchant" placeholder="例如：統一超商 7-ELEVEN">
+        </div>
+
+        <div class="field">
+          <label for="invConfirmItems">購買項目明細</label>
+          <textarea class="inv-textarea" id="invConfirmItems" style="min-height:68px;" placeholder="例如：大熱拿鐵 ($55)、御飯糰 ×2 ($55)"></textarea>
+        </div>
+
+        <div class="inv-confirm-grid">
+          <div class="field">
+            <label for="invConfirmDate">消費日期</label>
+            <input type="date" id="invConfirmDate">
+          </div>
+          <div class="field">
+            <label for="invConfirmTime">消費時間</label>
+            <input type="time" id="invConfirmTime">
+          </div>
+        </div>
+
+        <div class="inv-confirm-grid">
+          <div class="field">
+            <label for="invConfirmAmount">花費金額 (NT$)</label>
+            <input type="number" id="invConfirmAmount" min="0" step="any" style="font-weight:700;color:var(--orange);">
+          </div>
+          <div class="field">
+            <label for="invConfirmNumber">發票號碼（防重複用）</label>
+            <input type="text" id="invConfirmNumber" placeholder="例如：AB-11223344">
+          </div>
+        </div>
+
+        <div class="inv-confirm-grid">
+          <div class="field">
+            <label for="invConfirmCategory">分類</label>
+            <select id="invConfirmCategory"></select>
+          </div>
+          <div class="field">
+            <label for="invConfirmBank">付款方式 / 銀行</label>
+            <select id="invConfirmBank">
+              <option value="台北富邦">台北富邦</option>
+              <option value="國泰世華">國泰世華</option>
+              <option value="中國信託">中國信託</option>
+              <option value="台新銀行">台新銀行</option>
+              <option value="現金">現金</option>
+              <option value="其他銀行">其他銀行</option>
+            </select>
+          </div>
+        </div>
+
+        <p id="invConfirmError" class="form-error"></p>
+
+        <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:4px;">
+          <button type="button" class="btn" id="invRescanBtn">重新掃描</button>
+          <button type="button" class="btn btn-primary" id="invCommitBtn" style="flex:1;">確定判讀無誤並紀錄</button>
+        </div>
       </div>
     </div>
   </div>
@@ -1457,7 +1697,43 @@
       // Mobile App UI refs
       const mobileEntriesList = document.getElementById('mobileEntriesList');
       const mobileFabBtn = document.getElementById('mobileFabBtn');
+      const mobileScanFabBtn = document.getElementById('mobileScanFabBtn');
+      const openInvoiceScanBtn = document.getElementById('openInvoiceScanBtn');
       const mobileExportBtn = document.getElementById('mobileExportBtn');
+
+      // Invoice Scanner & Confirmation refs
+      const invoiceModal = document.getElementById('invoiceModal');
+      const invoiceModalTitle = document.getElementById('invoiceModalTitle');
+      const closeInvoiceModalBtn = document.getElementById('closeInvoiceModalBtn');
+      const invoicePrivacyNote = document.getElementById('invoicePrivacyNote');
+      const invoiceScanStage = document.getElementById('invoiceScanStage');
+      const invoiceConfirmStage = document.getElementById('invoiceConfirmStage');
+      const invModeCameraBtn = document.getElementById('invModeCameraBtn');
+      const invModeOcrBtn = document.getElementById('invModeOcrBtn');
+      const invCameraPane = document.getElementById('invCameraPane');
+      const invOcrPane = document.getElementById('invOcrPane');
+      const invoiceVideo = document.getElementById('invoiceVideo');
+      const cameraOverlayMsg = document.getElementById('cameraOverlayMsg');
+      const leftQrBadge = document.getElementById('leftQrBadge');
+      const rightQrBadge = document.getElementById('rightQrBadge');
+      const proceedFromLeftQrBtn = document.getElementById('proceedFromLeftQrBtn');
+      const restartCameraBtn = document.getElementById('restartCameraBtn');
+      const demoInvoiceQrBtn = document.getElementById('demoInvoiceQrBtn');
+      const invOcrTextarea = document.getElementById('invOcrTextarea');
+      const demoInvoiceOcrBtn = document.getElementById('demoInvoiceOcrBtn');
+      const parseOcrTextBtn = document.getElementById('parseOcrTextBtn');
+      const invDuplicateAlert = document.getElementById('invDuplicateAlert');
+      const invConfirmMerchant = document.getElementById('invConfirmMerchant');
+      const invConfirmItems = document.getElementById('invConfirmItems');
+      const invConfirmDate = document.getElementById('invConfirmDate');
+      const invConfirmTime = document.getElementById('invConfirmTime');
+      const invConfirmAmount = document.getElementById('invConfirmAmount');
+      const invConfirmNumber = document.getElementById('invConfirmNumber');
+      const invConfirmCategory = document.getElementById('invConfirmCategory');
+      const invConfirmBank = document.getElementById('invConfirmBank');
+      const invConfirmError = document.getElementById('invConfirmError');
+      const invRescanBtn = document.getElementById('invRescanBtn');
+      const invCommitBtn = document.getElementById('invCommitBtn');
       const mobilePendingBadge = document.getElementById('mobilePendingBadge');
       const keypadBackdrop = document.getElementById('keypadBackdrop');
       const kpTitle = document.getElementById('kpTitle');
@@ -2090,13 +2366,378 @@
       // 畫面渲染
       // =====================================================================
       function populateCategorySelect() {
-        categorySelect.innerHTML = '';
-        ledger.categories.forEach(c => {
-          const opt = document.createElement('option');
-          opt.value = c.id;
-          opt.textContent = c.name;
-          categorySelect.appendChild(opt);
+        [categorySelect, invConfirmCategory].forEach(sel => {
+          if (!sel) return;
+          sel.innerHTML = '';
+          ledger.categories.forEach(c => {
+            const opt = document.createElement('option');
+            opt.value = c.id;
+            opt.textContent = c.name;
+            sel.appendChild(opt);
+          });
         });
+      }
+
+      // =====================================================================
+      // 台灣電子發票雙 QR Code & 收據文字解析引擎（100% 記憶體解碼，零影像留存）
+      // =====================================================================
+      const TAIWAN_TAX_ID_MAP = {
+        '22555003': '統一超商 7-ELEVEN',
+        '23060248': '全家便利商店 FamilyMart',
+        '23285582': '萊爾富 Hi-Life',
+        '22853565': 'OK超商',
+        '16097091': '星巴克 Starbucks',
+        '97165560': '全聯福利中心',
+        '12411160': '麥當勞 McDonald\'s',
+        '23928945': '摩斯漢堡 MOS Burger',
+        '96972798': '好市多 Costco',
+        '22662188': '家樂福 Carrefour',
+        '23224857': '屈臣氏 Watsons',
+        '89406518': '康是美 COSMED',
+        '23474885': '誠品生活',
+        '16446274': '台灣高鐵',
+        '03795904': '台灣中油',
+        '84149961': 'IKEA 宜家家居',
+        '53017018': 'UNIQLO',
+        '53023965': '無印良品 MUJI',
+        '16837888': '路易莎咖啡 Louisa',
+        '80365789': '富邦媒體 momo',
+        '16606102': 'PChome 網路家庭'
+      };
+
+      let cameraStream = null;
+      let scanTimer = null;
+      let ephemeralCanvas = null;
+      let scannedLeftQr = null;
+      let scannedRightQr = null;
+      let jsQrLoadedPromise = null;
+
+      function currentHHMM() {
+        const d = new Date();
+        return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+      }
+
+      function decodeBase64Utf8(str) {
+        try {
+          const bin = atob(str);
+          const bytes = Uint8Array.from(bin, c => c.charCodeAt(0));
+          return new TextDecoder('utf-8').decode(bytes);
+        } catch (_) {
+          return str;
+        }
+      }
+
+      function parseTaiwanElectronicInvoiceQR(leftQR, rightQR = '') {
+        const raw = String(leftQR || '').trim();
+        if (raw.length < 77 || !/^[A-Z]{2}\d{8}/.test(raw)) return null;
+
+        const invoiceNumber = `${raw.slice(0, 2)}-${raw.slice(2, 10)}`;
+        const rocYear = parseInt(raw.slice(10, 13), 10);
+        const adYear = Number.isFinite(rocYear) ? rocYear + 1911 : new Date().getFullYear();
+        const date = `${String(adYear).padStart(4, '0')}-${raw.slice(13, 15)}-${raw.slice(15, 17)}`;
+        const totalAmount = parseInt(raw.slice(29, 37), 16) || 0;
+        const sellerTaxId = raw.slice(45, 53);
+        const merchantName = TAIWAN_TAX_ID_MAP[sellerTaxId] || `電子發票商家 (統編 ${sellerTaxId})`;
+
+        let encodingFlag = 1;
+        const tokens = [];
+        if (raw.length > 77) {
+          const parts = raw.slice(77).split(':');
+          const startIdx = parts[0] === '' ? 1 : 0;
+          if (parts.length > startIdx + 3) {
+            const parsedEnc = parseInt(parts[startIdx + 3], 10);
+            if (Number.isFinite(parsedEnc)) encodingFlag = parsedEnc;
+          }
+          if (parts.length > startIdx + 4) {
+            tokens.push(...parts.slice(startIdx + 4));
+          }
+        }
+        const right = String(rightQR || '').trim();
+        if (right.startsWith('**')) {
+          tokens.push(...right.slice(2).split(':').filter(Boolean));
+        }
+
+        const items = [];
+        for (let i = 0; i + 2 < tokens.length; i += 3) {
+          const rawName = (tokens[i] || '').trim();
+          const qty = parseInt(tokens[i + 1], 10) || 1;
+          const price = parseFloat(tokens[i + 2]) || 0;
+          if (!rawName) continue;
+          const name = encodingFlag === 2 ? decodeBase64Utf8(rawName) : rawName;
+          items.push(price > 0
+            ? (qty > 1 ? `${name} ×${qty} ($${price})` : `${name} ($${price})`)
+            : (qty > 1 ? `${name} ×${qty}` : name));
+        }
+
+        return {
+          merchantName,
+          sellerTaxId,
+          invoiceNumber,
+          date,
+          time: currentHHMM(),
+          totalAmount,
+          itemsText: items.join('、'),
+          categoryId: guessCategory(merchantName + ' ' + items.join(' '))
+        };
+      }
+
+      function parseReceiptOcrText(rawText) {
+        const lines = String(rawText || '').replace(/\r\n/g, '\n').split('\n').map(s => s.trim()).filter(Boolean);
+        const full = lines.join('\n');
+
+        const invM = full.match(/([A-Z]{2})[-\s]?(\d{8})/);
+        const invoiceNumber = invM ? `${invM[1]}-${invM[2]}` : '';
+
+        const taxM = full.match(/(?:賣方|統編|統一編號)[:：\s]*(\d{8})/);
+        const sellerTaxId = taxM ? taxM[1] : '';
+
+        let date = todayStr();
+        const adM = full.match(/(20\d{2})[\/\-\.年](\d{1,2})[\/\-\.月](\d{1,2})/);
+        const rocM = full.match(/(1\d{2})[\/\-\.年](\d{1,2})[\/\-\.月](\d{1,2})/);
+        if (adM) {
+          date = `${adM[1]}-${String(adM[2]).padStart(2, '0')}-${String(adM[3]).padStart(2, '0')}`;
+        } else if (rocM) {
+          date = `${parseInt(rocM[1], 10) + 1911}-${String(rocM[2]).padStart(2, '0')}-${String(rocM[3]).padStart(2, '0')}`;
+        }
+
+        const timeM = full.match(/([01]?\d|2[0-3]):([0-5]\d)(?::[0-5]\d)?/);
+        const time = timeM ? `${String(timeM[1]).padStart(2, '0')}:${timeM[2]}` : currentHHMM();
+
+        let merchantName = TAIWAN_TAX_ID_MAP[sellerTaxId] || '';
+        if (!merchantName) {
+          const skip = ['電子發票證明聯', '統一發票', '交易明細', '消費明細', '收執聯', '隨機碼', '賣方', '買方', '總計', '合計'];
+          for (const line of lines.slice(0, 6)) {
+            if (!/^[\d\-\/\s:：A-Z]{6,}$/.test(line) && !skip.some(k => line.includes(k)) && line.length >= 2 && line.length <= 32) {
+              merchantName = line;
+              break;
+            }
+          }
+        }
+        if (!merchantName) merchantName = '發票掃描消費';
+
+        let totalAmount = 0;
+        const totM = full.match(/(?:總計|合計|實付|應付|總金額|消費金額|TOTAL)[^\d]{0,8}([\d,]+(?:\.\d{1,2})?)/i);
+        if (totM) totalAmount = parseFloat(totM[1].replace(/,/g, '')) || 0;
+
+        const ignoreKeys = ['總計', '合計', '實付', '應付', '找零', '現金', '信用卡', '稅額', '銷售額', '發票', '隨機碼', '賣方', '買方', '統編', '日期', '時間'];
+        const items = [];
+        let itemSum = 0;
+        lines.forEach(line => {
+          if (ignoreKeys.some(k => line.includes(k))) return;
+          const m = line.match(/^([^\d\$\n]{2,26}?)\s+(?:[xX×\*](\d+)\s+)?(?:\$|NT\$)?([\d,]+(?:\.\d{1,2})?)(?:TX|元)?$/);
+          if (m) {
+            const name = m[1].trim();
+            const qty = parseInt(m[2], 10) || 1;
+            const price = parseFloat(m[3].replace(/,/g, '')) || 0;
+            if (price > 0 && price < 1000000) {
+              items.push(qty > 1 ? `${name} ×${qty} ($${price})` : `${name} ($${price})`);
+              itemSum += price * qty;
+            }
+          }
+        });
+        if (totalAmount <= 0) totalAmount = Math.round(itemSum * 100) / 100;
+
+        return {
+          merchantName,
+          sellerTaxId,
+          invoiceNumber,
+          date,
+          time,
+          totalAmount,
+          itemsText: items.join('、'),
+          categoryId: guessCategory(merchantName + ' ' + items.join(' '))
+        };
+      }
+
+      function ensureJsQrDecoder() {
+        if (typeof window.jsQR === 'function') return Promise.resolve(true);
+        if (jsQrLoadedPromise) return jsQrLoadedPromise;
+        jsQrLoadedPromise = new Promise((resolve) => {
+          const s = document.createElement('script');
+          s.src = 'https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.min.js';
+          s.async = true;
+          s.onload = () => resolve(typeof window.jsQR === 'function');
+          s.onerror = () => resolve(false);
+          document.head.appendChild(s);
+        });
+        return jsQrLoadedPromise;
+      }
+
+      // 立刻關閉鏡頭並清空記憶體畫布像素（確保絕不儲存任何影像）
+      function stopAndWipeCamera() {
+        if (scanTimer) { clearInterval(scanTimer); scanTimer = null; }
+        if (cameraStream) {
+          cameraStream.getTracks().forEach(t => t.stop());
+          cameraStream = null;
+        }
+        if (invoiceVideo) invoiceVideo.srcObject = null;
+        if (ephemeralCanvas) {
+          const ctx = ephemeralCanvas.getContext('2d');
+          if (ctx) ctx.clearRect(0, 0, ephemeralCanvas.width, ephemeralCanvas.height);
+          ephemeralCanvas.width = 0;
+          ephemeralCanvas.height = 0;
+          ephemeralCanvas = null;
+        }
+      }
+
+      async function startInvoiceCamera() {
+        stopAndWipeCamera();
+        scannedLeftQr = null;
+        scannedRightQr = null;
+        updateQrBadges();
+
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+          cameraOverlayMsg.textContent = '目前環境不支援鏡頭預覽，請切換「原況文字 / 收據文字」模式。';
+          return;
+        }
+
+        cameraOverlayMsg.textContent = '正在啟動後置鏡頭（影像不存檔）...';
+        try {
+          cameraStream = await navigator.mediaDevices.getUserMedia({
+            video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 720 } },
+            audio: false
+          });
+          invoiceVideo.srcObject = cameraStream;
+          await invoiceVideo.play();
+          cameraOverlayMsg.textContent = '請將台灣電子發票下方 QR Code 對準橘色框內';
+
+          const hasNativeDetector = ('BarcodeDetector' in window);
+          let detector = null;
+          if (hasNativeDetector) {
+            try { detector = new window.BarcodeDetector({ formats: ['qr_code'] }); } catch (_) { detector = null; }
+          }
+          if (!detector) {
+            const ok = await ensureJsQrDecoder();
+            if (!ok) {
+              cameraOverlayMsg.textContent = '離線無法載入 QR 解碼器，請改用「原況文字 / 收據文字」模式。';
+              return;
+            }
+          }
+
+          ephemeralCanvas = document.createElement('canvas');
+          scanTimer = setInterval(async () => {
+            if (!invoiceVideo.videoWidth || !ephemeralCanvas) return;
+            const w = Math.min(invoiceVideo.videoWidth, 900);
+            const h = Math.round(invoiceVideo.videoHeight * (w / invoiceVideo.videoWidth));
+            ephemeralCanvas.width = w;
+            ephemeralCanvas.height = h;
+            const ctx = ephemeralCanvas.getContext('2d', { willReadFrequently: true });
+            ctx.drawImage(invoiceVideo, 0, 0, w, h);
+
+            let detectedStrings = [];
+            try {
+              if (detector) {
+                const found = await detector.detect(ephemeralCanvas);
+                detectedStrings = found.map(f => f.rawValue).filter(Boolean);
+              } else if (typeof window.jsQR === 'function') {
+                const imgData = ctx.getImageData(0, 0, w, h);
+                const code = window.jsQR(imgData.data, w, h, { inversionAttempts: 'dontInvert' });
+                if (code && code.data) detectedStrings = [code.data];
+              }
+            } catch (_) {}
+
+            // 每幀解碼完立刻清空記憶體畫布，不保留像素
+            ctx.clearRect(0, 0, w, h);
+
+            detectedStrings.forEach(handleDetectedQrString);
+          }, 220);
+        } catch (err) {
+          cameraOverlayMsg.textContent = '無法開啟相機（請允許相機權限，或改用「原況文字 / 收據文字」模式）。';
+        }
+      }
+
+      function handleDetectedQrString(str) {
+        const s = String(str || '').trim();
+        if (s.startsWith('**')) {
+          if (!scannedRightQr) {
+            scannedRightQr = s;
+            updateQrBadges();
+          }
+        } else if (s.length >= 77 && /^[A-Z]{2}\d{8}/.test(s)) {
+          if (!scannedLeftQr) {
+            scannedLeftQr = s;
+            updateQrBadges();
+          }
+        }
+
+        if (scannedLeftQr && scannedRightQr) {
+          const parsed = parseTaiwanElectronicInvoiceQR(scannedLeftQr, scannedRightQr);
+          if (parsed) enterInvoiceConfirmStage(parsed);
+        }
+      }
+
+      function updateQrBadges() {
+        if (scannedLeftQr) {
+          leftQrBadge.className = 'badge badge-success';
+          leftQrBadge.textContent = '左 QR（主資料）：已讀取 ✓';
+          proceedFromLeftQrBtn.style.display = 'inline-flex';
+        } else {
+          leftQrBadge.className = 'badge badge-muted';
+          leftQrBadge.textContent = '左 QR（主資料）：待掃描';
+          proceedFromLeftQrBtn.style.display = 'none';
+        }
+
+        if (scannedRightQr) {
+          rightQrBadge.className = 'badge badge-success';
+          rightQrBadge.textContent = '右 QR（續接品項）：已讀取 ✓';
+        } else {
+          rightQrBadge.className = 'badge badge-muted';
+          rightQrBadge.textContent = '右 QR（續接品項）：選填';
+        }
+      }
+
+      function enterInvoiceConfirmStage(parsed) {
+        // 強制立即關閉鏡頭並銷毀所有畫面像素緩衝，只保留純文字
+        stopAndWipeCamera();
+        invoiceModalTitle.textContent = '核對發票判讀結果（請按確定才紀錄）';
+        invoicePrivacyNote.textContent = '🔒 鏡頭已關閉且未儲存任何影像！請檢查以下轉出的純文字資訊，確認無誤後按「確定判讀無誤並紀錄」。';
+        invoiceScanStage.style.display = 'none';
+        invoiceConfirmStage.style.display = 'flex';
+        invConfirmError.textContent = '';
+
+        invConfirmMerchant.value = parsed.merchantName || '';
+        invConfirmItems.value = parsed.itemsText || '';
+        invConfirmDate.value = parsed.date || todayStr();
+        invConfirmTime.value = parsed.time || currentHHMM();
+        invConfirmAmount.value = parsed.totalAmount > 0 ? parsed.totalAmount : '';
+        invConfirmNumber.value = parsed.invoiceNumber || '';
+        invConfirmCategory.value = parsed.categoryId || 'other';
+        invConfirmBank.value = '台北富邦';
+
+        // 防重複發票掃描警告
+        const invNo = (parsed.invoiceNumber || '').trim();
+        const isDuplicate = invNo && ledger.entries.some(e => !e.deletedAt && ((e.note || '').includes(invNo)));
+        if (isDuplicate) {
+          invDuplicateAlert.style.display = 'flex';
+          invDuplicateAlert.textContent = `⚠️ 系統偵測到發票號碼 ${invNo} 已存在於帳本中！請確認是否重複掃描，避免重複記帳。`;
+        } else {
+          invDuplicateAlert.style.display = 'none';
+          invDuplicateAlert.textContent = '';
+        }
+      }
+
+      function openInvoiceModal(mode = 'camera') {
+        invoiceModal.classList.add('open');
+        invoiceModalTitle.textContent = '掃描發票（零影像留存）';
+        invoicePrivacyNote.textContent = '🔒 隱私保證：鏡頭影像僅在裝置記憶體中即時解碼，絕不儲存照片或上傳圖片；判讀完成後必須由您親自按「確定並紀錄」才會寫入純文字帳本。';
+        invoiceScanStage.style.display = 'flex';
+        invoiceConfirmStage.style.display = 'none';
+        switchInvoiceMode(mode);
+      }
+
+      function closeInvoiceModal() {
+        stopAndWipeCamera();
+        invoiceModal.classList.remove('open');
+      }
+
+      function switchInvoiceMode(mode) {
+        const isCam = mode === 'camera';
+        invModeCameraBtn.classList.toggle('active', isCam);
+        invModeOcrBtn.classList.toggle('active', !isCam);
+        invCameraPane.style.display = isCam ? 'flex' : 'none';
+        invOcrPane.style.display = isCam ? 'none' : 'flex';
+        if (isCam) startInvoiceCamera();
+        else stopAndWipeCamera();
       }
 
       function renderSheetBar() {
@@ -2653,6 +3294,98 @@
       });
 
       mobileFabBtn.addEventListener('click', () => openMobileKeypad(null));
+      mobileScanFabBtn.addEventListener('click', () => openInvoiceModal('camera'));
+      openInvoiceScanBtn.addEventListener('click', () => openInvoiceModal('camera'));
+      closeInvoiceModalBtn.addEventListener('click', closeInvoiceModal);
+      invoiceModal.addEventListener('click', (e) => { if (e.target === invoiceModal) closeInvoiceModal(); });
+      invModeCameraBtn.addEventListener('click', () => switchInvoiceMode('camera'));
+      invModeOcrBtn.addEventListener('click', () => switchInvoiceMode('ocr'));
+      restartCameraBtn.addEventListener('click', startInvoiceCamera);
+
+      proceedFromLeftQrBtn.addEventListener('click', () => {
+        if (!scannedLeftQr) return;
+        const parsed = parseTaiwanElectronicInvoiceQR(scannedLeftQr, scannedRightQr || '');
+        if (parsed) enterInvoiceConfirmStage(parsed);
+      });
+
+      demoInvoiceQrBtn.addEventListener('click', () => {
+        const today = todayStr();
+        const rocY = String(parseInt(today.slice(0, 4), 10) - 1911).padStart(3, '0');
+        const rocDate = rocY + today.slice(5, 7) + today.slice(8, 10);
+        const sampleLeft = `AB11223344${rocDate}12340000009D000000A50000000022555003123456789012345678901234:**********:2:1:1:大熱拿鐵:1:55`;
+        const sampleRight = '**御飯糰鮪魚:2:55';
+        const parsed = parseTaiwanElectronicInvoiceQR(sampleLeft, sampleRight);
+        if (parsed) enterInvoiceConfirmStage(parsed);
+      });
+
+      demoInvoiceOcrBtn.addEventListener('click', () => {
+        const today = todayStr();
+        const rocY = parseInt(today.slice(0, 4), 10) - 1911;
+        invOcrTextarea.value = `電子發票證明聯\n星巴克台北信義門市\n${rocY}年${today.slice(5, 7)}月${today.slice(8, 10)}日 08:42:15\nXY-99887766\n統編:16097091\n大杯美式咖啡 x1 $115\n起司牛肉可頌 x1 $110\n總計 NT$ 225`;
+      });
+
+      parseOcrTextBtn.addEventListener('click', () => {
+        const txt = invOcrTextarea.value.trim();
+        if (!txt) {
+          showToast('請先使用「掃描文字」或貼上發票文字');
+          return;
+        }
+        const parsed = parseReceiptOcrText(txt);
+        enterInvoiceConfirmStage(parsed);
+      });
+
+      invRescanBtn.addEventListener('click', () => openInvoiceModal('camera'));
+
+      invCommitBtn.addEventListener('click', () => {
+        invConfirmError.textContent = '';
+        const merchant = invConfirmMerchant.value.trim();
+        const items = invConfirmItems.value.trim();
+        const date = invConfirmDate.value.trim() || todayStr();
+        const time = invConfirmTime.value.trim();
+        const amount = Number(invConfirmAmount.value);
+        const invNo = invConfirmNumber.value.trim();
+
+        if (!merchant && !items) {
+          invConfirmError.textContent = '請填寫商家名稱或購買項目。';
+          return;
+        }
+        if (!Number.isFinite(amount) || amount <= 0) {
+          invConfirmError.textContent = '請輸入大於 0 的花費金額。';
+          return;
+        }
+
+        const noteParts = [];
+        if (items) noteParts.push(`品項：${items}`);
+        if (time) noteParts.push(`時間：${time}`);
+        if (invNo) noteParts.push(`發票：${invNo}`);
+
+        const now = new Date().toISOString();
+        ledger.entries.push({
+          id: uuid(),
+          sheetId: selectedSheetId === 'all' ? 'daily' : selectedSheetId,
+          categoryId: invConfirmCategory.value || 'other',
+          date,
+          occurredAt: `${date}T${time || '12:00'}:00+08:00`,
+          item: merchant || items,
+          amount: Math.round(amount * 100) / 100,
+          currency: 'TWD',
+          bank: invConfirmBank.value || '台北富邦',
+          cardLast4: '',
+          source: 'manual',
+          reconciledSources: ['manual'],
+          externalMessageId: invNo ? `inv_${invNo}` : null,
+          note: noteParts.join(' | '),
+          anomalies: [],
+          deletedAt: null,
+          updatedAt: now
+        });
+
+        saveLedger();
+        render();
+        closeInvoiceModal();
+        showToast(`已確認紀錄發票：${merchant || items} (${formatTWD(amount)})`);
+        if (cloudCfg.url && cloudCfg.secret) syncWithCloud();
+      });
       kpCancelBtn.addEventListener('click', () => keypadBackdrop.classList.remove('open'));
       keypadBackdrop.addEventListener('click', (e) => { if (e.target === keypadBackdrop) keypadBackdrop.classList.remove('open'); });
 
