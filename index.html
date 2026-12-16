@@ -1484,9 +1484,9 @@
         <div id="invCameraPane" style="display:flex;flex-direction:column;gap:10px;">
           <div class="camera-stage" id="cameraStageBox">
             <video id="invoiceVideo" playsinline autoplay muted></video>
-            <div class="camera-reticle"></div>
-            <div id="cameraOverlayMsg" style="position:absolute;bottom:10px;left:10px;right:10px;text-align:center;font-size:0.74rem;background:rgba(13,15,18,0.82);padding:6px 10px;border-radius:8px;color:var(--titanium);">請將電子發票下方「兩個 QR Code」拉近對準橘色框內</div>
+            <div class="camera-reticle" style="inset:10% 8%;"></div>
           </div>
+          <div id="cameraOverlayMsg" style="text-align:center;font-size:0.76rem;background:var(--surface-elevated);padding:7px 10px;border-radius:9px;border:1px solid var(--border);color:var(--titanium);">請將電子發票下方「兩個 QR Code」完整放進橘色框內</div>
           <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;">
             <div style="display:flex;gap:5px;" id="zoomControlGroup">
               <button type="button" class="btn zoom-btn active" data-zoom="1" style="height:28px;padding:0 10px;font-size:0.74rem;">1× 標準</button>
@@ -1546,7 +1546,7 @@
             <input type="date" id="invConfirmDate">
           </div>
           <div class="field">
-            <label for="invConfirmTime">消費時間</label>
+            <label for="invConfirmTime">消費時間 <span id="invTimeHint" style="font-weight:400;color:var(--text-muted);"></span></label>
             <input type="time" id="invConfirmTime">
           </div>
         </div>
@@ -1746,6 +1746,7 @@
       const invConfirmItems = document.getElementById('invConfirmItems');
       const invConfirmDate = document.getElementById('invConfirmDate');
       const invConfirmTime = document.getElementById('invConfirmTime');
+      const invTimeHint = document.getElementById('invTimeHint');
       const invConfirmAmount = document.getElementById('invConfirmAmount');
       const invConfirmNumber = document.getElementById('invConfirmNumber');
       const invConfirmCategory = document.getElementById('invConfirmCategory');
@@ -1811,6 +1812,11 @@
       }
 
       function createDefaultLedger() {
+        // 自動學習此統編對應的慣用商家名稱，下次掃描直接顯示！
+        if (lastScannedTaxId && merchant) {
+          saveLearnedTaxId(lastScannedTaxId, merchant);
+        }
+
         const now = new Date().toISOString();
         return {
           schemaVersion: 2,
@@ -2400,6 +2406,7 @@
       // =====================================================================
       // 台灣電子發票雙 QR Code & 收據文字解析引擎（100% 記憶體解碼，零影像留存）
       // =====================================================================
+      const LEARNED_TAX_ID_KEY = 'titanium_learned_tax_ids_v1';
       const TAIWAN_TAX_ID_MAP = {
         '22555003': '統一超商 7-ELEVEN',
         '23060248': '全家便利商店 FamilyMart',
@@ -2421,8 +2428,55 @@
         '53023965': '無印良品 MUJI',
         '16837888': '路易莎咖啡 Louisa',
         '80365789': '富邦媒體 momo',
-        '16606102': 'PChome 網路家庭'
+        '16606102': 'PChome 網路家庭',
+        '61391200': '嘟嘟房停車場',
+        '72765031': '叭叭房停車場',
+        '84705288': '台灣聯通停車場',
+        '28412550': '蝦皮購物',
+        '54695062': '寶雅生活館 POYA',
+        '27932510': '大潤發 RT-MART',
+        '23525279': '新光三越',
+        '04248085': '遠東百貨',
+        '22099131': '微風廣場'
       };
+
+      let lastScannedTaxId = '';
+
+      function loadLearnedTaxIds() {
+        try { return JSON.parse(localStorage.getItem(LEARNED_TAX_ID_KEY) || '{}'); } catch (_) { return {}; }
+      }
+
+      function saveLearnedTaxId(taxId, name) {
+        if (!/^\d{8}$/.test(taxId || '') || !name || name.includes('統編')) return;
+        const map = loadLearnedTaxIds();
+        map[taxId] = name.trim();
+        try { localStorage.setItem(LEARNED_TAX_ID_KEY, JSON.stringify(map)); } catch (_) {}
+      }
+
+      function resolveLocalTaxIdName(taxId) {
+        if (!taxId) return '';
+        const learned = loadLearnedTaxIds();
+        return learned[taxId] || TAIWAN_TAX_ID_MAP[taxId] || '';
+      }
+
+      // 僅以 8 碼公開統編查詢台灣公開公司登記名稱（零圖片、零個資）
+      async function lookupTaxIdOnline(taxId) {
+        if (!/^\d{8}$/.test(taxId || '')) return '';
+        const controller = new AbortController();
+        const timer = setTimeout(() => controller.abort(), 3000);
+        try {
+          const res = await fetch(`https://company.g0v.ronny.tw/api/show/${taxId}`, { signal: controller.signal });
+          if (!res.ok) return '';
+          const json = await res.json();
+          const d = json && json.data;
+          if (!d) return '';
+          return d['公司名稱'] || d['商業名稱'] || (d['營業人名稱']) || '';
+        } catch (_) {
+          return '';
+        } finally {
+          clearTimeout(timer);
+        }
+      }
 
       let cameraStream = null;
       let scanTimer = null;
@@ -2461,47 +2515,69 @@
         const salesAmount = parseInt(raw.slice(21, 29), 16) || 0;
         let totalAmount = parseInt(raw.slice(29, 37), 16) || salesAmount;
         const sellerTaxId = raw.slice(45, 53);
-        const merchantName = TAIWAN_TAX_ID_MAP[sellerTaxId] || `電子發票商家 (統編 ${sellerTaxId})`;
+        const localMerchant = resolveLocalTaxIdName(sellerTaxId);
+        const merchantName = localMerchant || `電子發票商家 (統編 ${sellerTaxId})`;
 
         let encodingFlag = 1;
         const tokens = [];
-        if (raw.length > 77) {
-          const parts = raw.slice(77).split(':');
-          const startIdx = parts[0] === '' ? 1 : 0;
-          if (parts.length > startIdx + 3) {
-            const parsedEnc = parseInt(parts[startIdx + 3], 10);
+        // 動態尋找加密驗證碼後的第一個 ':'（相容部分 POS 機長度非固定 77 碼）
+        const colonPos = raw.indexOf(':', 70);
+        if (colonPos !== -1) {
+          const parts = raw.slice(colonPos + 1).split(':');
+          // 找到星號分隔段 (例如 '**********') 後的 3 個中繼欄位：總品項數、本次品項數、編碼方式
+          let metaStart = 0;
+          if (parts[0] && /^\*+$/.test(parts[0])) {
+            metaStart = 1;
+          }
+          if (parts.length > metaStart + 2) {
+            const parsedEnc = parseInt(parts[metaStart + 2], 10);
             if (Number.isFinite(parsedEnc)) encodingFlag = parsedEnc;
           }
-          if (parts.length > startIdx + 4) {
-            tokens.push(...parts.slice(startIdx + 4));
+          const itemsStart = metaStart + 3;
+          if (parts.length > itemsStart) {
+            const leftItems = parts.slice(itemsStart);
+            // 移除結尾空字串（許多台灣 POS 機在左碼無品項時結尾會多一個 ':'，避免右碼品項位移）
+            while (leftItems.length > 0 && leftItems[leftItems.length - 1].trim() === '') leftItems.pop();
+            tokens.push(...leftItems);
           }
         }
         const right = String(rightQR || '').trim();
         if (right.startsWith('**')) {
-          tokens.push(...right.slice(2).split(':').filter(Boolean));
+          const rightBody = right.replace(/^\*+/, '').replace(/^:+/, '');
+          if (rightBody) {
+            const rightItems = rightBody.split(':');
+            while (rightItems.length > 0 && rightItems[rightItems.length - 1].trim() === '') rightItems.pop();
+            tokens.push(...rightItems);
+          }
         }
 
         const items = [];
         let itemSum = 0;
         for (let i = 0; i + 2 < tokens.length; i += 3) {
           const rawName = (tokens[i] || '').trim();
-          const qty = parseInt(tokens[i + 1], 10) || 1;
+          const qty = parseFloat(tokens[i + 1]) || 1;
           const price = parseFloat(tokens[i + 2]) || 0;
           if (!rawName) continue;
           const name = encodingFlag === 2 ? decodeBase64Utf8(rawName) : rawName;
           if (price > 0) itemSum += price * qty;
           items.push(price > 0
-            ? (qty > 1 ? `${name} ×${qty} ($${price})` : `${name} ($${price})`)
-            : (qty > 1 ? `${name} ×${qty}` : name));
+            ? (qty !== 1 ? `${name} ×${qty} ($${price})` : `${name} ($${price})`)
+            : (qty !== 1 ? `${name} ×${qty}` : name));
         }
         if (totalAmount <= 0 && itemSum > 0) totalAmount = Math.round(itemSum * 100) / 100;
 
+        // 財政部電子發票 QR 規格僅含日期 (YYYMMDD) 不含時分：
+        // 若是今天開立才帶入當下參考時間，若為歷史發票則留空避免誤記成半夜掃描時間！
+        const inferredTime = (date === todayStr()) ? currentHHMM() : '';
+
         return {
           merchantName,
+          needsOnlineTaxLookup: !localMerchant && /^\d{8}$/.test(sellerTaxId),
           sellerTaxId,
           invoiceNumber,
           date,
-          time: currentHHMM(),
+          time: inferredTime,
+          timeFromQR: true,
           totalAmount,
           itemsText: items.join('、'),
           categoryId: guessCategory(merchantName + ' ' + items.join(' '))
@@ -2897,14 +2973,28 @@
         invoiceConfirmStage.style.display = 'flex';
         invConfirmError.textContent = '';
 
+        lastScannedTaxId = parsed.sellerTaxId || '';
         invConfirmMerchant.value = parsed.merchantName || '';
         invConfirmItems.value = parsed.itemsText || '';
         invConfirmDate.value = parsed.date || todayStr();
-        invConfirmTime.value = parsed.time || currentHHMM();
+        invConfirmTime.value = parsed.time || '';
+        invTimeHint.textContent = (!parsed.time && parsed.timeFromQR) ? '（QR 未含時分，可依紙本補填）' : '';
         invConfirmAmount.value = parsed.totalAmount > 0 ? parsed.totalAmount : '';
         invConfirmNumber.value = parsed.invoiceNumber || '';
         invConfirmCategory.value = parsed.categoryId || 'other';
         invConfirmBank.value = '台北富邦';
+
+        // 若統編不在內建表，即時以 8 碼統編反查台灣公開公司名（不阻塞操作）
+        if (parsed.needsOnlineTaxLookup && parsed.sellerTaxId) {
+          const targetTaxId = parsed.sellerTaxId;
+          lookupTaxIdOnline(targetTaxId).then(companyName => {
+            if (companyName && lastScannedTaxId === targetTaxId && invConfirmMerchant.value.includes('統編')) {
+              invConfirmMerchant.value = companyName;
+              invConfirmCategory.value = guessCategory(companyName + ' ' + invConfirmItems.value);
+              showToast(`已依統編自動辨識商家：${companyName}`);
+            }
+          });
+        }
 
         // 防重複發票掃描警告
         const invNo = (parsed.invoiceNumber || '').trim();
@@ -3111,7 +3201,12 @@
           confirmBtn.style.cssText = 'height:34px;background:var(--danger);border-color:var(--danger);color:#fff;';
           confirmBtn.textContent = '確定清空';
           confirmBtn.addEventListener('click', () => {
-            const now = new Date().toISOString();
+            // 自動學習此統編對應的慣用商家名稱，下次掃描直接顯示！
+        if (lastScannedTaxId && merchant) {
+          saveLearnedTaxId(lastScannedTaxId, merchant);
+        }
+
+        const now = new Date().toISOString();
             ledger.entries.forEach(e => {
               if (!e.deletedAt && (selectedSheetId === 'all' || e.sheetId === selectedSheetId)) {
                 e.deletedAt = now;
@@ -3439,6 +3534,11 @@
         }
 
         const roundedAmount = Math.round(amount * 100) / 100;
+        // 自動學習此統編對應的慣用商家名稱，下次掃描直接顯示！
+        if (lastScannedTaxId && merchant) {
+          saveLearnedTaxId(lastScannedTaxId, merchant);
+        }
+
         const now = new Date().toISOString();
 
         if (editingId) {
@@ -3570,6 +3670,11 @@
         if (time) noteParts.push(`時間：${time}`);
         if (invNo) noteParts.push(`發票：${invNo}`);
 
+        // 自動學習此統編對應的慣用商家名稱，下次掃描直接顯示！
+        if (lastScannedTaxId && merchant) {
+          saveLearnedTaxId(lastScannedTaxId, merchant);
+        }
+
         const now = new Date().toISOString();
         ledger.entries.push({
           id: uuid(),
@@ -3636,6 +3741,11 @@
         const cat = ledger.categories.find(c => c.id === kpCategoryId);
         const item = kpItemInput.value.trim() || (cat ? cat.name : '日常消費');
         const date = kpDateInput.value || todayStr();
+        // 自動學習此統編對應的慣用商家名稱，下次掃描直接顯示！
+        if (lastScannedTaxId && merchant) {
+          saveLearnedTaxId(lastScannedTaxId, merchant);
+        }
+
         const now = new Date().toISOString();
 
         if (kpEditingId) {
