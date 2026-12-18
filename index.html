@@ -1480,13 +1480,13 @@
           <button type="button" class="inv-tab-btn" id="invModeOcrBtn">原況文字 / 收據文字</button>
         </div>
 
-        <!-- Camera QR Sub-stage -->
+        <!-- Camera QR + Pure-Text OCR Sub-stage -->
         <div id="invCameraPane" style="display:flex;flex-direction:column;gap:10px;">
           <div class="camera-stage" id="cameraStageBox">
             <video id="invoiceVideo" playsinline autoplay muted></video>
             <div class="camera-reticle" style="inset:10% 8%;"></div>
           </div>
-          <div id="cameraOverlayMsg" style="text-align:center;font-size:0.76rem;background:var(--surface-elevated);padding:7px 10px;border-radius:9px;border:1px solid var(--border);color:var(--titanium);">請將電子發票下方「兩個 QR Code」完整放進橘色框內</div>
+          <div id="cameraOverlayMsg" style="text-align:center;font-size:0.76rem;background:var(--surface-elevated);padding:7px 10px;border-radius:9px;border:1px solid var(--border);color:var(--titanium);">電子發票請對準雙 QR 自動讀取；純文字收據／簽單請點下方「擷取辨識純文字」或「原生拍一張即解」</div>
           <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;">
             <div style="display:flex;gap:5px;" id="zoomControlGroup">
               <button type="button" class="btn zoom-btn active" data-zoom="1" style="height:28px;padding:0 10px;font-size:0.74rem;">1× 標準</button>
@@ -1501,28 +1501,29 @@
           </div>
           <button type="button" class="btn btn-primary" id="proceedFromLeftQrBtn" style="display:none;width:100%;">已讀到主資料，立即核對確認</button>
 
-          <!-- 原生高畫質微距單拍即解（不存入相簿，記憶體解碼完立即銷毀） -->
-          <input type="file" id="ephemeralSnapshotInput" accept="image/*" capture="environment" style="display:none;">
-          <button type="button" class="btn" id="takeSnapshotDecodeBtn" style="width:100%;height:auto;min-height:40px;padding:8px 12px;white-space:normal;text-align:center;border-color:var(--orange);color:var(--orange);background:var(--orange-soft);">
-            📸 原生微距鏡頭拍一張即解（不存圖）
+          <!-- 純文字收據／簽單直接從鏡頭擷取進行本機 OCR（不存圖） -->
+          <button type="button" class="btn btn-primary" id="captureLiveOcrBtn" style="width:100%;height:auto;min-height:42px;padding:8px 12px;white-space:normal;text-align:center;">
+            🔤 拍純文字收據／簽單（本機直接辨識，不存圖）
           </button>
 
-          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
-            <button type="button" class="btn" id="restartCameraBtn" style="height:32px;font-size:0.78rem;">重新啟動鏡頭</button>
-            <button type="button" class="btn" id="demoInvoiceQrBtn" style="height:32px;font-size:0.78rem;">帶入測試發票體驗</button>
+          <!-- 原生高畫質微距單拍即解（自動同時嘗試 QR 碼 ＋ 純文字 OCR，不存相簿） -->
+          <input type="file" id="ephemeralSnapshotInput" accept="image/*" capture="environment" style="display:none;">
+          <button type="button" class="btn" id="takeSnapshotDecodeBtn" style="width:100%;height:auto;min-height:40px;padding:8px 12px;white-space:normal;text-align:center;border-color:var(--orange);color:var(--orange);background:var(--orange-soft);">
+            📸 原生高畫質鏡頭拍一張即解（QR＋純文字，不存圖）
+          </button>
+
+          <div style="display:flex;justify-content:center;">
+            <button type="button" class="btn" id="restartCameraBtn" style="height:32px;font-size:0.78rem;width:100%;">重新啟動鏡頭</button>
           </div>
         </div>
 
         <!-- Live Text / Receipt OCR Text Sub-stage -->
         <div id="invOcrPane" style="display:none;flex-direction:column;gap:10px;">
           <p style="font-size:0.8rem;color:var(--text-muted);margin:0;">
-            適用傳統發票或無 QR 收據：點擊下方文字框 → 點 iPhone 鍵盤內建的「<strong>掃描文字</strong>」（Apple 原況文字，不存圖直接轉文字）對準發票掃描，再按「解析發票文字」。
+            最準最快方式（Apple 神經引擎零存圖 OCR）：點一下下方文字框 → 點鍵盤上方或長按文字框選「<strong>掃描文字</strong>」對準純文字收據／刷卡簽單，文字進去後按「解析收據文字」！
           </p>
-          <textarea class="inv-textarea" id="invOcrTextarea" placeholder="點此使用 iPhone「掃描文字」或貼上發票文字，例如：&#10;星巴克台北信義門市&#10;115年12月17日 08:42&#10;XY-99887766&#10;大杯美式咖啡 x1 $115&#10;起司牛肉可頌 x1 $110&#10;總計 NT$ 225"></textarea>
-          <div style="display:flex;gap:8px;">
-            <button type="button" class="btn" id="demoInvoiceOcrBtn" style="flex:1;">填入範例收據</button>
-            <button type="button" class="btn btn-primary" id="parseOcrTextBtn" style="flex:1.4;">解析發票文字</button>
-          </div>
+          <textarea class="inv-textarea" id="invOcrTextarea" placeholder="點此用 iPhone 內建「掃描文字」掃描純文字收據、傳統發票或信用卡簽帳單..."></textarea>
+          <button type="button" class="btn btn-primary" id="parseOcrTextBtn" style="width:100%;">解析收據文字並核對</button>
         </div>
       </div>
 
@@ -1733,13 +1734,12 @@
       const rightQrBadge = document.getElementById('rightQrBadge');
       const proceedFromLeftQrBtn = document.getElementById('proceedFromLeftQrBtn');
       const restartCameraBtn = document.getElementById('restartCameraBtn');
-      const demoInvoiceQrBtn = document.getElementById('demoInvoiceQrBtn');
+      const captureLiveOcrBtn = document.getElementById('captureLiveOcrBtn');
       const zoomControlGroup = document.getElementById('zoomControlGroup');
       const decoderEngineBadge = document.getElementById('decoderEngineBadge');
       const ephemeralSnapshotInput = document.getElementById('ephemeralSnapshotInput');
       const takeSnapshotDecodeBtn = document.getElementById('takeSnapshotDecodeBtn');
       const invOcrTextarea = document.getElementById('invOcrTextarea');
-      const demoInvoiceOcrBtn = document.getElementById('demoInvoiceOcrBtn');
       const parseOcrTextBtn = document.getElementById('parseOcrTextBtn');
       const invDuplicateAlert = document.getElementById('invDuplicateAlert');
       const invConfirmMerchant = document.getElementById('invConfirmMerchant');
@@ -1812,11 +1812,6 @@
       }
 
       function createDefaultLedger() {
-        // 自動學習此統編對應的慣用商家名稱，下次掃描直接顯示！
-        if (lastScannedTaxId && merchant) {
-          saveLearnedTaxId(lastScannedTaxId, merchant);
-        }
-
         const now = new Date().toISOString();
         return {
           schemaVersion: 2,
@@ -2584,19 +2579,47 @@
         };
       }
 
+      function parseTaiwanMoneyToken(raw) {
+        if (!raw) return 0;
+        let s = String(raw).trim().replace(/\s+/g, '');
+        // 熱感紙 OCR 常把千分位逗號誤看成小數點（例如 NT$52.600 -> 52600）
+        s = s.replace(/(\d)\.(\d{3})(?!\d)/g, '$1$2');
+        s = s.replace(/,/g, '');
+        const v = parseFloat(s);
+        return Number.isFinite(v) ? Math.round(v * 100) / 100 : 0;
+      }
+
+      function inferBankFromReceiptText(text) {
+        const t = String(text || '').toLowerCase();
+        if (/(台北富邦|富邦銀行|fubon)/.test(t)) return '台北富邦';
+        if (/(國泰世華|cathay|cube)/.test(t)) return '國泰世華';
+        if (/(中國信託|ctbc|chinatrust)/.test(t)) return '中國信託';
+        if (/(台新銀行|taishin|richart)/.test(t)) return '台新銀行';
+        return '';
+      }
+
       function parseReceiptOcrText(rawText) {
         const lines = String(rawText || '').replace(/\r\n/g, '\n').split('\n').map(s => s.trim()).filter(Boolean);
         const full = lines.join('\n');
+        // 去除中文標籤間的熱感紙對齊空白版本（例如 "總 金 額 :" -> "總金額:"）
+        const compactFull = full.replace(/([\u4e00-\u9fff])\s+(?=[\u4e00-\u9fff])/g, '$1');
 
         const invM = full.match(/([A-Z]{2})[-\s]?(\d{8})/);
         const invoiceNumber = invM ? `${invM[1]}-${invM[2]}` : '';
 
-        const taxM = full.match(/(?:賣方|統編|統一編號)[:：\s]*(\d{8})/);
+        const taxM = compactFull.match(/(?:賣方|統編|統一編號)[:：\s]*(\d{8})/);
         const sellerTaxId = taxM ? taxM[1] : '';
 
+        // 偵測收單／發卡銀行與卡號末四碼（如信用卡簽帳單）
+        const detectedBank = inferBankFromReceiptText(compactFull);
+        const card4M = compactFull.match(/(?:卡號|末四碼|末4碼|\*{4,}|X{4,})[:：\s\-]*\d{0,6}[\*xX\-]{2,}(\d{4})/i)
+          || compactFull.match(/(?:\*{4,})[\-\s]*(\d{4})/);
+        const cardLast4 = card4M ? card4M[1] : '';
+
+        // 日期與時間（支援西元 2026/11/05 17:19:15 與民國 115年12月17日）
         let date = todayStr();
-        const adM = full.match(/(20\d{2})[\/\-\.年](\d{1,2})[\/\-\.月](\d{1,2})/);
-        const rocM = full.match(/(1\d{2})[\/\-\.年](\d{1,2})[\/\-\.月](\d{1,2})/);
+        const adM = compactFull.match(/(20\d{2})[\/\-\.年](\d{1,2})[\/\-\.月](\d{1,2})/);
+        const rocM = compactFull.match(/(1\d{2})[\/\-\.年](\d{1,2})[\/\-\.月](\d{1,2})/);
         if (adM) {
           date = `${adM[1]}-${String(adM[2]).padStart(2, '0')}-${String(adM[3]).padStart(2, '0')}`;
         } else if (rocM) {
@@ -2604,34 +2627,63 @@
         }
 
         const timeM = full.match(/([01]?\d|2[0-3]):([0-5]\d)(?::[0-5]\d)?/);
-        const time = timeM ? `${String(timeM[1]).padStart(2, '0')}:${timeM[2]}` : currentHHMM();
+        const time = timeM ? `${String(timeM[1]).padStart(2, '0')}:${timeM[2]}` : '';
 
-        let merchantName = TAIWAN_TAX_ID_MAP[sellerTaxId] || '';
+        // 商家名稱：優先用統編表，否則從前 8 行挑出非銀行抬頭、非純代碼的商店行（例如「巨匠電腦-花蓮分校」）
+        let merchantName = resolveLocalTaxIdName(sellerTaxId);
         if (!merchantName) {
-          const skip = ['電子發票證明聯', '統一發票', '交易明細', '消費明細', '收執聯', '隨機碼', '賣方', '買方', '總計', '合計'];
-          for (const line of lines.slice(0, 6)) {
-            if (!/^[\d\-\/\s:：A-Z]{6,}$/.test(line) && !skip.some(k => line.includes(k)) && line.length >= 2 && line.length <= 32) {
-              merchantName = line;
+          const skipHeaderRegex = /(電子發票證明聯|統一發票|交易明細|消費明細|收執聯|存根聯|簽帳單|簽單|隨機碼|賣方|買方|總計|合計|總金額|商店代號|端末機|卡號|卡別|日期時間|調閱編號|授權碼|序號|期數|首期金額|每期金額|分期付款|中國信託|國泰世華|台北富邦|台新銀行|聯合信用卡|CTBC\s*BANK|BANK|VISA|MASTERCARD|JCB|SALE|CUSTOMER\s*COPY)/i;
+          for (const line of lines.slice(0, 10)) {
+            const cleanLine = line.replace(/([\u4e00-\u9fff])\s+(?=[\u4e00-\u9fff])/g, '$1');
+            if (/^[\d\-\/\s:：*.,A-Z]{5,}$/.test(cleanLine)) continue;
+            if (skipHeaderRegex.test(cleanLine)) continue;
+            if (cleanLine.length >= 2 && cleanLine.length <= 36) {
+              merchantName = cleanLine;
               break;
             }
           }
         }
-        if (!merchantName) merchantName = '發票掃描消費';
+        if (!merchantName) merchantName = detectedBank ? `${detectedBank} 簽單消費` : '純文字收據消費';
 
+        // 花費總金額（支援「總金額: NT$52,600」、「總計：40」、「TOTAL 225」，防誤抓首期／每期金額）
         let totalAmount = 0;
-        const totM = full.match(/(?:總計|合計|實付|應付|總金額|消費金額|TOTAL)[^\d]{0,8}([\d,]+(?:\.\d{1,2})?)/i);
-        if (totM) totalAmount = parseFloat(totM[1].replace(/,/g, '')) || 0;
+        const totPatterns = [
+          /(?:總金額|總計|合計|實付金額|應付金額|消費金額|交易金額|TOTAL)\s*[:：]?\s*(?:NT\$|TWD|\$|新台幣|臺幣)?\s*([\d,\.]+)/i,
+          /(?:NT\$|TWD)\s*([\d,\.]+)/i
+        ];
+        for (const pat of totPatterns) {
+          const m = compactFull.match(pat);
+          if (m && m[1]) {
+            const val = parseTaiwanMoneyToken(m[1]);
+            if (val > 0) { totalAmount = val; break; }
+          }
+        }
 
-        const ignoreKeys = ['總計', '合計', '實付', '應付', '找零', '現金', '信用卡', '稅額', '銷售額', '發票', '隨機碼', '賣方', '買方', '統編', '日期', '時間'];
+        // 偵測分期付款資訊（如：分期付款 12期，首期 $4,387 / 每期 $4,383）
         const items = [];
+        const instPeriodM = compactFull.match(/期數\s*[:：]?\s*(\d{1,2})/);
+        const firstPayM = compactFull.match(/首期金額\s*[:：]?\s*(?:NT\$|\$)?\s*([\d,\.]+)/i);
+        const eachPayM = compactFull.match(/每期金額\s*[:：]?\s*(?:NT\$|\$)?\s*([\d,\.]+)/i);
+        if (instPeriodM || /分期付款/.test(compactFull)) {
+          const parts = [];
+          parts.push(instPeriodM ? `信用卡分期 ${instPeriodM[1]} 期` : '信用卡分期付款');
+          if (firstPayM) parts.push(`首期 $${parseTaiwanMoneyToken(firstPayM[1]).toLocaleString('zh-TW')}`);
+          if (eachPayM) parts.push(`每期 $${parseTaiwanMoneyToken(eachPayM[1]).toLocaleString('zh-TW')}`);
+          if (cardLast4) parts.push(`卡號末四碼 ${cardLast4}`);
+          items.push(parts.join(' · '));
+        }
+
+        // 一般收據購買品項列
+        const ignoreKeys = ['總計', '合計', '總金額', '首期金額', '每期金額', '期數', '實付', '應付', '找零', '現金', '信用卡', '稅額', '銷售額', '發票', '隨機碼', '賣方', '買方', '統編', '日期', '時間', '代號', '編號', '授權', '序號', '卡號'];
         let itemSum = 0;
         lines.forEach(line => {
-          if (ignoreKeys.some(k => line.includes(k))) return;
-          const m = line.match(/^([^\d\$\n]{2,26}?)\s+(?:[xX×\*](\d+)\s+)?(?:\$|NT\$)?([\d,]+(?:\.\d{1,2})?)(?:TX|元)?$/);
+          const cLine = line.replace(/([\u4e00-\u9fff])\s+(?=[\u4e00-\u9fff])/g, '$1');
+          if (ignoreKeys.some(k => cLine.includes(k))) return;
+          const m = cLine.match(/^([^\d\$\n]{2,26}?)\s+(?:[xX×\*](\d+)\s+)?(?:\$|NT\$)?([\d,\.]+)(?:TX|元)?$/);
           if (m) {
             const name = m[1].trim();
             const qty = parseInt(m[2], 10) || 1;
-            const price = parseFloat(m[3].replace(/,/g, '')) || 0;
+            const price = parseTaiwanMoneyToken(m[3]);
             if (price > 0 && price < 1000000) {
               items.push(qty > 1 ? `${name} ×${qty} ($${price})` : `${name} ($${price})`);
               itemSum += price * qty;
@@ -2647,6 +2699,7 @@
           date,
           time,
           totalAmount,
+          bank: detectedBank || '台北富邦',
           itemsText: items.join('、'),
           categoryId: guessCategory(merchantName + ' ' + items.join(' '))
         };
@@ -2866,11 +2919,118 @@
         }
       }
 
-      // 原生高畫質快門單拍即解（iPhone 17 Pro 48MP 微距自動對焦，影像僅在 RAM 解碼後毫秒銷毀，絕不存相簿）
+      let tesseractLoadedPromise = null;
+
+      function ensureTesseractOcr() {
+        if (window.Tesseract && typeof window.Tesseract.recognize === 'function') return Promise.resolve(true);
+        if (tesseractLoadedPromise) return tesseractLoadedPromise;
+        tesseractLoadedPromise = new Promise((resolve) => {
+          const s = document.createElement('script');
+          s.src = 'https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js';
+          s.async = true;
+          s.onload = () => resolve(Boolean(window.Tesseract));
+          s.onerror = () => resolve(false);
+          document.head.appendChild(s);
+        });
+        return tesseractLoadedPromise;
+      }
+
+      // 100% 裝置記憶體本機 OCR（含熱感紙灰階高對比強化，辨識完立即清空畫布不留存影像）
+      async function runOnDeviceReceiptOcr(sourceEl, srcW, srcH) {
+        cameraOverlayMsg.textContent = '正在載入本機繁中 OCR 引擎（首次約需數秒，絕不上傳圖片）...';
+        const ok = await ensureTesseractOcr();
+        if (!ok) {
+          showToast('無法載入本機 OCR 引擎，請改切「原況文字」分頁用 iPhone 鍵盤掃描文字！');
+          return null;
+        }
+
+        const maxW = 1400;
+        const scale = Math.min(1, maxW / Math.max(srcW, srcH));
+        const dw = Math.max(1, Math.round(srcW * scale));
+        const dh = Math.max(1, Math.round(srcH * scale));
+        const canvas = document.createElement('canvas');
+        canvas.width = dw;
+        canvas.height = dh;
+        const ctx = canvas.getContext('2d', { willReadFrequently: true });
+        ctx.drawImage(sourceEl, 0, 0, srcW, srcH, 0, 0, dw, dh);
+
+        // 熱感紙高對比灰階強化（讓淡灰色印字變銳利黑字）
+        const imgData = ctx.getImageData(0, 0, dw, dh);
+        const d = imgData.data;
+        for (let i = 0; i < d.length; i += 4) {
+          const gray = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
+          // 柔和 S 曲線對比拉伸
+          const boosted = gray < 155 ? Math.max(0, (gray - 30) * 0.85) : Math.min(255, gray * 1.18);
+          d[i] = d[i + 1] = d[i + 2] = boosted;
+        }
+        ctx.putImageData(imgData, 0, 0);
+
+        try {
+          const result = await window.Tesseract.recognize(canvas, 'chi_tra+eng', {
+            logger: (m) => {
+              if (m && m.status === 'recognizing text') {
+                const pct = Math.round((m.progress || 0) * 100);
+                cameraOverlayMsg.textContent = `本機繁中文字辨識中 ${pct}%（影像不存檔）...`;
+              } else if (m && m.status && m.status.includes('loading')) {
+                cameraOverlayMsg.textContent = '首次下載繁中字庫快取至手機（僅第一次較久）...';
+              }
+            }
+          });
+          return (result && result.data && result.data.text) ? result.data.text : '';
+        } catch (_) {
+          return null;
+        } finally {
+          // 立刻銷毀記憶體畫布像素
+          ctx.clearRect(0, 0, dw, dh);
+          canvas.width = 0;
+          canvas.height = 0;
+        }
+      }
+
+      // 直接從即時鏡頭擷取單幀進行本機純文字收據 OCR（不存圖）
+      async function captureLiveFrameForOcr() {
+        if (!invoiceVideo || !invoiceVideo.videoWidth) {
+          showToast('鏡頭尚未就緒，請點下方「原生高畫質鏡頭拍一張即解」');
+          return;
+        }
+        captureLiveOcrBtn.disabled = true;
+        captureLiveOcrBtn.textContent = '辨識中...';
+
+        // 先把單幀複製到短暫離屏畫布並立即停止相機串流
+        const w = invoiceVideo.videoWidth;
+        const h = invoiceVideo.videoHeight;
+        const snapCanvas = document.createElement('canvas');
+        snapCanvas.width = w;
+        snapCanvas.height = h;
+        const sctx = snapCanvas.getContext('2d');
+        sctx.drawImage(invoiceVideo, 0, 0, w, h);
+        stopAndWipeCamera();
+
+        try {
+          const rawText = await runOnDeviceReceiptOcr(snapCanvas, w, h);
+          sctx.clearRect(0, 0, w, h);
+          snapCanvas.width = 0;
+          snapCanvas.height = 0;
+
+          if (rawText && rawText.trim().length > 4) {
+            invOcrTextarea.value = rawText.trim();
+            const parsed = parseReceiptOcrText(rawText);
+            enterInvoiceConfirmStage(parsed);
+          } else {
+            showToast('畫面較模糊未能辨識文字，建議點「原生高畫質鏡頭拍一張」或用「原況文字」！');
+            startInvoiceCamera();
+          }
+        } finally {
+          captureLiveOcrBtn.disabled = false;
+          captureLiveOcrBtn.textContent = '🔤 拍純文字收據／簽單（本機直接辨識，不存圖）';
+        }
+      }
+
+      // 原生高畫質快門單拍即解（先解電子發票 QR；若為純文字收據／刷卡簽單則自動改跑本機繁中 OCR，影像用完即刪）
       async function decodeFromEphemeralSnapshot(file) {
         if (!file) return;
         stopAndWipeCamera();
-        cameraOverlayMsg.textContent = '正在以高解析多碼引擎判讀發票 QR（影像不儲存）...';
+        cameraOverlayMsg.textContent = '正在以高解析引擎判讀（先偵測 QR，無 QR 自動轉純文字 OCR，絕不存圖）...';
 
         const objectUrl = URL.createObjectURL(file);
         try {
@@ -2881,6 +3041,7 @@
             el.src = objectUrl;
           });
 
+          // Step 1: 先嘗試高速電子發票雙 QR 解碼
           const zxingMod = await ensureZxingWasmDecoder();
           let nativeDetector = null;
           if (!zxingMod && ('BarcodeDetector' in window)) {
@@ -2889,11 +3050,6 @@
           if (!zxingMod && !nativeDetector) await ensureJsQrDecoder();
 
           const strings = await decodeInvoiceQRsFromSource(img, img.naturalWidth, img.naturalHeight, zxingMod, nativeDetector);
-          // 立刻銷毀記憶體參考
-          img.src = '';
-          URL.revokeObjectURL(objectUrl);
-          ephemeralSnapshotInput.value = '';
-          stopAndWipeCamera();
 
           scannedLeftQr = null;
           scannedRightQr = null;
@@ -2904,13 +3060,33 @@
           });
 
           if (scannedLeftQr) {
+            img.src = '';
+            URL.revokeObjectURL(objectUrl);
+            ephemeralSnapshotInput.value = '';
+            stopAndWipeCamera();
             const parsed = parseTaiwanElectronicInvoiceQR(scannedLeftQr, scannedRightQr || '');
             if (parsed) {
               enterInvoiceConfirmStage(parsed);
               return;
             }
           }
-          showToast('這張發票 QR 較模糊無法辨識，建議拉近再拍一次，或改用「原況文字」模式！');
+
+          // Step 2: 沒有電子發票 QR（純文字收據／刷卡簽單）→ 自動執行 100% 本機繁中 OCR！
+          const rawText = await runOnDeviceReceiptOcr(img, img.naturalWidth, img.naturalHeight);
+          // 立刻銷毀影像記憶體
+          img.src = '';
+          URL.revokeObjectURL(objectUrl);
+          ephemeralSnapshotInput.value = '';
+          stopAndWipeCamera();
+
+          if (rawText && rawText.trim().length > 4) {
+            invOcrTextarea.value = rawText.trim();
+            const parsed = parseReceiptOcrText(rawText);
+            enterInvoiceConfirmStage(parsed);
+            return;
+          }
+
+          showToast('這張收據較模糊無法辨識，建議拉近對焦再拍，或切換「原況文字」用 iPhone 掃描文字！');
           startInvoiceCamera();
         } catch (_) {
           URL.revokeObjectURL(objectUrl);
@@ -2982,7 +3158,7 @@
         invConfirmAmount.value = parsed.totalAmount > 0 ? parsed.totalAmount : '';
         invConfirmNumber.value = parsed.invoiceNumber || '';
         invConfirmCategory.value = parsed.categoryId || 'other';
-        invConfirmBank.value = '台北富邦';
+        invConfirmBank.value = parsed.bank || '台北富邦';
 
         // 若統編不在內建表，即時以 8 碼統編反查台灣公開公司名（不阻塞操作）
         if (parsed.needsOnlineTaxLookup && parsed.sellerTaxId) {
@@ -3201,12 +3377,7 @@
           confirmBtn.style.cssText = 'height:34px;background:var(--danger);border-color:var(--danger);color:#fff;';
           confirmBtn.textContent = '確定清空';
           confirmBtn.addEventListener('click', () => {
-            // 自動學習此統編對應的慣用商家名稱，下次掃描直接顯示！
-        if (lastScannedTaxId && merchant) {
-          saveLearnedTaxId(lastScannedTaxId, merchant);
-        }
-
-        const now = new Date().toISOString();
+            const now = new Date().toISOString();
             ledger.entries.forEach(e => {
               if (!e.deletedAt && (selectedSheetId === 'all' || e.sheetId === selectedSheetId)) {
                 e.deletedAt = now;
@@ -3534,11 +3705,6 @@
         }
 
         const roundedAmount = Math.round(amount * 100) / 100;
-        // 自動學習此統編對應的慣用商家名稱，下次掃描直接顯示！
-        if (lastScannedTaxId && merchant) {
-          saveLearnedTaxId(lastScannedTaxId, merchant);
-        }
-
         const now = new Date().toISOString();
 
         if (editingId) {
@@ -3603,6 +3769,7 @@
       invModeCameraBtn.addEventListener('click', () => switchInvoiceMode('camera'));
       invModeOcrBtn.addEventListener('click', () => switchInvoiceMode('ocr'));
       restartCameraBtn.addEventListener('click', startInvoiceCamera);
+      captureLiveOcrBtn.addEventListener('click', captureLiveFrameForOcr);
       zoomControlGroup.addEventListener('click', (e) => {
         const z = e.target.dataset && Number(e.target.dataset.zoom);
         if (z) applyCameraZoom(z);
@@ -3617,22 +3784,6 @@
         if (!scannedLeftQr) return;
         const parsed = parseTaiwanElectronicInvoiceQR(scannedLeftQr, scannedRightQr || '');
         if (parsed) enterInvoiceConfirmStage(parsed);
-      });
-
-      demoInvoiceQrBtn.addEventListener('click', () => {
-        const today = todayStr();
-        const rocY = String(parseInt(today.slice(0, 4), 10) - 1911).padStart(3, '0');
-        const rocDate = rocY + today.slice(5, 7) + today.slice(8, 10);
-        const sampleLeft = `AB11223344${rocDate}12340000009D000000A50000000022555003123456789012345678901234:**********:2:1:1:大熱拿鐵:1:55`;
-        const sampleRight = '**御飯糰鮪魚:2:55';
-        const parsed = parseTaiwanElectronicInvoiceQR(sampleLeft, sampleRight);
-        if (parsed) enterInvoiceConfirmStage(parsed);
-      });
-
-      demoInvoiceOcrBtn.addEventListener('click', () => {
-        const today = todayStr();
-        const rocY = parseInt(today.slice(0, 4), 10) - 1911;
-        invOcrTextarea.value = `電子發票證明聯\n星巴克台北信義門市\n${rocY}年${today.slice(5, 7)}月${today.slice(8, 10)}日 08:42:15\nXY-99887766\n統編:16097091\n大杯美式咖啡 x1 $115\n起司牛肉可頌 x1 $110\n總計 NT$ 225`;
       });
 
       parseOcrTextBtn.addEventListener('click', () => {
@@ -3741,11 +3892,6 @@
         const cat = ledger.categories.find(c => c.id === kpCategoryId);
         const item = kpItemInput.value.trim() || (cat ? cat.name : '日常消費');
         const date = kpDateInput.value || todayStr();
-        // 自動學習此統編對應的慣用商家名稱，下次掃描直接顯示！
-        if (lastScannedTaxId && merchant) {
-          saveLearnedTaxId(lastScannedTaxId, merchant);
-        }
-
         const now = new Date().toISOString();
 
         if (kpEditingId) {
